@@ -1,0 +1,76 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: postgres_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: appsecret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  laravel:
+    build: ./backend-laravel
+    container_name: laravel_api
+    restart: unless-stopped
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: appdb
+      DB_USERNAME: appuser
+      DB_PASSWORD: appsecret
+    volumes:
+      - ./backend-laravel:/var/www/html
+    ports:
+      - "9000:9000"
+    depends_on:
+      - postgres
+  
+  react:
+    build: ./frontend-react
+    container_name: react_frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+
+
+  kong:
+    image: kong:3.6
+    container_name: kong_gateway
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: postgres
+      KONG_PG_HOST: postgres
+      KONG_PG_PORT: 5432
+      KONG_PG_USER: appuser
+      KONG_PG_PASSWORD: appsecret
+      KONG_PG_DATABASE: appdb
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+      KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
+    ports:
+      - "8000:8000"
+      - "8001:8001"
+    depends_on:
+      - postgres
+    volumes:
+      - ./kong/kong.yml:/kong/declarative/kong.yml
+
+  konga:
+    image: pantsel/konga
+    container_name: konga
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    ports:
+      - "1337:1337"
+    depends_on:
+      - kong
+
+volumes:
+  postgres_data:
